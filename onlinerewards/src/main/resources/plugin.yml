@@ -1,0 +1,16 @@
+name: OnlineRewards
+version: 2.7 # อัปเดตเวอร์ชัน
+main: xyz.kaijiieow.onlinerewards.OnlineRewards
+api-version: 1.21
+author: Kaijiieow
+description: Gives reward packages to online players based on playtime.
+# (อัปเดต) ลบ PlayerPoints, เพิ่ม CoinsEngine
+softdepend: [Vault, CoinsEngine]
+
+commands:
+  rw:
+    description: คำสั่งหลักของ OnlineRewards
+    aliases: [onlinerewrads]
+    permission: onlinerewards.admin
+    permission-message: "§cคุณไม่มีSสิทธิ์ใช้คำสั่งนี้"
+    usage: "/rw reload"
