@@ -33,7 +33,7 @@ logging:
 discord:
   enable: true
   webhook-url: ""
-  username: "เซิร์ฟเวอร์ MC ของฉัน"
+  username: "Rewards Logs"
   avatar-url: "https://i.imgur.com/P8gK5aR.png"
   embed-title: "🎁 แจกรางวัลออนไลน์!"
   embed-color: 3066993
