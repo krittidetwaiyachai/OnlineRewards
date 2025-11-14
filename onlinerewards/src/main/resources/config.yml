@@ -1,38 +1,36 @@
-# OnlineRewards Config v2.7 (CoinsEngine API Integration)
-
 rewards:
   
-  '5-minute-money-box':
-    interval-minutes: 5
+  '1-minutes-money-box':
+    interval-minutes: 1
     limit-amount: 0
     limit-window-hours: 0 
-    message: "&aคุณได้รับรางวัล 100 Coins! (จาก Vault)"
+    message: "&aคุณได้รับรางวัล เนื่องจากคุณออนไลน์ครบเวลา"
     actions:
-      # นี่คือการแจกเงินสกุลหลัก (ผ่าน Vault)
+      # นี่คือการแจกเงินสกุลหลัก (Vault)
       - type: "MONEY"
         amount: 100.0
 
-  'hourly-gem-box':
-    interval-minutes: 60
-    limit-amount: 1
-    limit-window-hours: 24 
-    message: "&6คุณได้รับรางวัล 10 Gems! (จาก CoinsEngine API)"
+  '2-minutes-gem-box':
+    interval-minutes: 2 #จำนวนนาทีต่อครั้ง
+    limit-amount: 2 #จำนวนครั้งที่ได้ต่อ limit-window-hours = 24 คือ 1 วัน
+    limit-window-hours: 24 #จำนวนชั่วโมง | 24 = 1 วัน | 168 = 1 อาทิตย์
+    message: "&aคุณได้รับรางวัลพิเศษ เนื่องจากคุณออนไลน์ครบเวลา"
     actions:
-      # (ใหม่!) นี่คือการแจกเงินสกุลรอง (ยิงตรงไปที่ CoinsEngine)
+      # นี่คือการแจกเงินสกุลรอง (CoinsEngine)
       - type: "COINS"
-        currency: "gems" # ID สกุลเงินใน CoinsEngine
+        currency: "points" # ID สกุลเงินใน CoinsEngine
         amount: 10.0
       - type: "COMMAND"
-        command: "broadcast &e%player% &fได้รับ 10 Gems!"
+        command: "give %player% stone 10"
 
-# (ส่วนที่เหลือของ config.yml เหมือนเดิม)
 # -----------------------------------------------
+
 logging:
   enable-file-log: true
   log-filename: "rewards_history.log"
 discord:
   enable: true
-  webhook-url: ""
+  webhook-url: "https://discord.com/api/webhooks/1438125784173904002/rf_kkOMvI6SUG91LY0ygQsPYBWAUraB2iZQsz6HGOb0jfsyht17wBJdGy7V1kCIlhWwb"
   username: "Rewards Logs"
   avatar-url: "https://i.imgur.com/P8gK5aR.png"
   embed-title: "🎁 แจกรางวัลออนไลน์!"

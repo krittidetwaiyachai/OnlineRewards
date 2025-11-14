@@ -1,8 +1,6 @@
 package xyz.kaijiieow.onlinerewards;
 
 import net.milkbowl.vault.economy.Economy;
-// (ลบ) import org.black_ixx.playerpoints.PlayerPoints;
-// (ลบ) import org.black_ixx.playerpoints.PlayerPointsAPI;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
@@ -11,10 +9,8 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
-// (ลบ) import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
-// (ใหม่) เพิ่ม Imports ของ CoinsEngine
 import su.nightexpress.coinsengine.api.CoinsEngineAPI;
 import su.nightexpress.coinsengine.api.currency.Currency;
 
@@ -38,13 +34,9 @@ public class OnlineRewards extends JavaPlugin {
     public final HashMap<UUID, Map<String, List<Long>>> playerClaimMap = new HashMap<>();
     public final List<RewardBox> rewardBoxes = new ArrayList<>();
 
-    // API connections
     private Economy vaultEcon = null;
-    // (ลบ) private PlayerPointsAPI playerPointsApi = null;
-    // (ใหม่) เพิ่มตัวแปรสำหรับเช็ค CoinsEngine
     private boolean coinsEngineApiAvailable = false;
     
-    // Config values
     private boolean logEnabled;
     private String logFilename;
     private boolean discordEnabled;
@@ -61,9 +53,8 @@ public class OnlineRewards extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         loadConfigSettings(); 
-        setupEconomy(); // เชื่อมต่อ Vault
-        // (ลบ) setupPlayerPoints(); 
-        setupCoinsEngine(); // (ใหม่) เชื่อมต่อ CoinsEngine API
+        setupEconomy(); 
+        setupCoinsEngine(); 
         
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         new RewardTask(this).runTaskTimer(this, 20L, 20L); 
@@ -109,7 +100,6 @@ public class OnlineRewards extends JavaPlugin {
         return false;
     }
 
-    // (v2.6) เมธอดช่วยสำหรับลบ Timestamp ที่เก่าเกินหน้าต่างเวลา
     private List<Long> pruneTimestamps(List<Long> timestamps, long windowHours) {
         if (windowHours <= 0 || timestamps == null || timestamps.isEmpty()) {
             if(windowHours <= 0 && timestamps != null) {
@@ -124,7 +114,6 @@ public class OnlineRewards extends JavaPlugin {
                          .collect(Collectors.toList());
     }
 
-    // (v2.6) โหลดข้อมูลผู้เล่น (เวลา + ประวัติการรับ)
     public void loadPlayerData(UUID uuid) {
         File dataFolder = new File(getDataFolder(), "playerdata");
         File playerFile = new File(dataFolder, uuid.toString() + ".yml");
@@ -154,7 +143,6 @@ public class OnlineRewards extends JavaPlugin {
         playerClaimMap.put(uuid, claims);
     }
 
-    // (v2.6) บันทึกข้อมูลผู้เล่น (เวลา + ประวัติการรับ)
     public synchronized void savePlayerData(UUID uuid, boolean removeFromMemory) {
         if (!playerTimeMap.containsKey(uuid)) return;
         int time = playerTimeMap.get(uuid);
@@ -192,7 +180,6 @@ public class OnlineRewards extends JavaPlugin {
         }
     }
 
-    // (v2.6) เช็คว่ารับรางวัลได้หรือยัง
     public boolean canClaimReward(UUID uuid, RewardBox box) {
         int limitAmount = box.getLimitAmount();
         if (limitAmount <= 0) return true;
@@ -202,7 +189,6 @@ public class OnlineRewards extends JavaPlugin {
         return validTimestamps.size() < limitAmount;
     }
 
-    // (v2.6) บันทึกว่ารับรางวัลแล้ว
     private void recordRewardClaim(UUID uuid, RewardBox box) {
         if (box.getLimitAmount() <= 0) return;
         Map<String, List<Long>> playerClaims = playerClaimMap.getOrDefault(uuid, new HashMap<>());
@@ -213,7 +199,6 @@ public class OnlineRewards extends JavaPlugin {
         playerClaimMap.put(uuid, playerClaims);
     }
 
-    // (v2.3) โหลด Config
     public void loadConfigSettings() {
         rewardBoxes.clear();
         ConfigurationSection rewardsSection = getConfig().getConfigurationSection("rewards");
@@ -243,53 +228,82 @@ public class OnlineRewards extends JavaPlugin {
         discordFieldReward = getConfig().getString("discord.field-reward-name", "กล่องรางวัล");
     }
 
-    // (v2.7 อัปเดต) แจกของรางวัล
+    /**
+     * (v2.7) อัปเดตเมธอดนี้เพื่อแก้ไข Error 'getOrDefault'
+     */
     public void giveRewardBox(Player player, RewardBox box) {
         if (player == null || !player.isOnline()) return;
 
         for (Map<?, ?> action : box.getActions()) {
-            String type = (String) action.getOrDefault("type", "INVALID");
+            
+            // --- FIX for 'type' (String) ---
+            Object typeObj = action.get("type");
+            String type = "INVALID";
+            if (typeObj instanceof String) {
+                type = (String) typeObj;
+            }
 
             switch (type.toUpperCase()) {
                 case "MONEY":
                     if (vaultEcon != null) {
-                        double amount = ((Number) action.getOrDefault("amount", 0.0)).doubleValue();
+                        // --- FIX for 'amount' (double) ---
+                        Object amountObj = action.get("amount");
+                        double amount = 0.0;
+                        if (amountObj instanceof Number) {
+                            amount = ((Number) amountObj).doubleValue();
+                        } else if (amountObj != null) {
+                             getLogger().warning("Invalid 'amount' in " + box.getId() + ", not a number: " + amountObj);
+                        }
+                        
                         vaultEcon.depositPlayer(player, amount);
                     } else {
                         getLogger().warning("พยายามให้ MONEY, แต่ไม่พบ Vault!");
                     }
                     break;
                 
-                // (ใหม่) เพิ่ม Case สำหรับ COINSENGINE
                 case "COINS":
                     if (coinsEngineApiAvailable) {
-                        String currencyId = (String) action.getOrDefault("currency", "");
-                        double amount = ((Number) action.getOrDefault("amount", 0.0)).doubleValue();
-                        
-                        if (currencyId.isEmpty()) {
-                            getLogger().warning("ไม่ได้ระบุ 'currency:' ในกล่อง '" + box.getId() + "'");
-                            continue; // ข้าม action นี้
+                        // --- FIX for 'currency' (String) ---
+                        Object currencyObj = action.get("currency");
+                        String currencyId = "";
+                        if (currencyObj instanceof String) {
+                            currencyId = (String) currencyObj;
+                        }
+
+                        // --- FIX for 'amount' (double) ---
+                        Object amountObj = action.get("amount");
+                        double amount = 0.0;
+                        if (amountObj instanceof Number) {
+                            amount = ((Number) amountObj).doubleValue();
+                        } else if (amountObj != null) {
+                             getLogger().warning("Invalid 'amount' in " + box.getId() + ", not a number: " + amountObj);
                         }
                         
-                        // ตรวจสอบว่าสกุลเงินมีอยู่จริง (ตาม API ที่คุณให้มา)
+                        if (currencyId.isEmpty()) {
+                            getLogger().warning("ไม่ได้ระบุ 'currency:' (String) ในกล่อง '" + box.getId() + "'");
+                            continue; 
+                        }
+                        
                         Currency currency = CoinsEngineAPI.getCurrency(currencyId);
                         if (currency == null) {
                              getLogger().warning("ไม่พบสกุลเงิน '" + currencyId + "' ใน CoinsEngine (ในกล่อง '" + box.getId() + "')");
-                             continue; // ข้าม action นี้
+                             continue; 
                         }
-
-                        // เพิ่มเงิน (ตาม API ที่คุณให้มา)
+                        
                         CoinsEngineAPI.addBalance(player.getUniqueId(), currency, amount);
                     } else {
                         getLogger().warning("พยายามให้ COINS, แต่ไม่พบ CoinsEngine!");
                     }
                     break;
 
-                // (ลบ) ลบ Case "POINTS"
-                // case "POINTS": ...
-
                 case "COMMAND":
-                    String command = (String) action.getOrDefault("command", "");
+                    // --- FIX for 'command' (String) ---
+                    Object commandObj = action.get("command");
+                    String command = "";
+                    if (commandObj instanceof String) {
+                        command = (String) commandObj;
+                    }
+
                     if (!command.isEmpty()) {
                         String formattedCommand = command.replace("%player%", player.getName());
                         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), formattedCommand);
@@ -308,7 +322,6 @@ public class OnlineRewards extends JavaPlugin {
         handlePostRewardActions(player, box);
     }
     
-    // (v2.3) จัดการ Log
     private void handlePostRewardActions(Player player, RewardBox box) {
         if (logEnabled) {
             logRewardToFile(player.getName(), box.getId());
@@ -325,7 +338,6 @@ public class OnlineRewards extends JavaPlugin {
         }
     }
 
-    // (v2.3) บันทึก Log
     private void logRewardToFile(String playerName, String boxId) {
         File logFile = new File(getDataFolder(), logFilename);
         if (!logFile.exists()) {
@@ -341,7 +353,6 @@ public class OnlineRewards extends JavaPlugin {
         }
     }
 
-    // (v2.0) เชื่อมต่อ Vault
     private boolean setupEconomy() {
         if (getServer().getPluginManager().getPlugin("Vault") == null) {
             getLogger().warning("ไม่พบ Vault! ระบบเงิน MONEY ถูกปิดใช้งาน");
@@ -356,16 +367,13 @@ public class OnlineRewards extends JavaPlugin {
         return vaultEcon != null;
     }
 
-    // (ใหม่) เชื่อมต่อ CoinsEngine API
     private void setupCoinsEngine() {
         if (getServer().getPluginManager().getPlugin("CoinsEngine") != null) {
             try {
-                // แค่ลองเรียก API ง่ายๆ เพื่อเช็คว่ามันทำงานได้
                 CoinsEngineAPI.getCurrencyManager(); 
                 coinsEngineApiAvailable = true;
                 getLogger().info("เชื่อมต่อกับ CoinsEngine API โดยตรงเรียบร้อย!");
             } catch (NoClassDefFoundError e) {
-                // เกิดขึ้นได้ถ้าเวอร์ชันไม่ตรง
                 getLogger().severe("ไม่สามารถเชื่อมต่อ CoinsEngine API! (อาจจะเวอร์ชันไม่ตรง)");
                 coinsEngineApiAvailable = false;
             }
@@ -374,6 +382,4 @@ public class OnlineRewards extends JavaPlugin {
             getLogger().info("ไม่พบ CoinsEngine, ระบบ 'COINS' ถูกปิดใช้งาน (ใช้ได้แค่ 'MONEY' ผ่าน Vault)");
         }
     }
-
-    // (ลบ) ลบเมธอด setupPlayerPoints()
 }
